@@ -2,9 +2,13 @@ package gemini
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	"google.golang.org/genai"
+
+	"rag-blood/backend/internal/model"
 )
 
 const (
@@ -76,6 +80,67 @@ func (c *Client) EmbedDocuments(ctx context.Context, texts []string) ([][]float3
 		out[i] = emb.Values
 	}
 	return out, nil
+}
+
+func (c *Client) Rerank(ctx context.Context, query string, documents []string, topN int) ([]model.Rank, error) {
+	if len(documents) == 0 {
+		return nil, nil
+	}
+	if topN < 1 || topN > len(documents) {
+		topN = len(documents)
+	}
+
+	var b strings.Builder
+	b.WriteString("Ordene os trechos pela relevância para a pergunta. Devolva só JSON: uma lista de objetos {\"index\":n,\"score\":0.0} do mais relevante para o menos. Use cada índice no máximo uma vez. Score entre 0 e 1.\n\n")
+	fmt.Fprintf(&b, "Pergunta: %s\n\n", query)
+	for i, doc := range documents {
+		fmt.Fprintf(&b, "[%d]\n%s\n\n", i, doc)
+	}
+
+	result, err := c.inner.Models.GenerateContent(ctx, chatModel, []*genai.Content{
+		genai.NewContentFromText(b.String(), genai.RoleUser),
+	}, &genai.GenerateContentConfig{
+		ResponseMIMEType: "application/json",
+	})
+	if err != nil {
+		return nil, err
+	}
+	if result == nil {
+		return nil, fmt.Errorf("rerank vazio")
+	}
+	return parseRanks(result.Text(), len(documents), topN)
+}
+
+func parseRanks(raw string, docCount, topN int) ([]model.Rank, error) {
+	raw = strings.TrimSpace(raw)
+	raw = strings.TrimPrefix(raw, "```json")
+	raw = strings.TrimPrefix(raw, "```")
+	raw = strings.TrimSuffix(raw, "```")
+	raw = strings.TrimSpace(raw)
+
+	var items []struct {
+		Index int     `json:"index"`
+		Score float64 `json:"score"`
+	}
+	if err := json.Unmarshal([]byte(raw), &items); err != nil {
+		return nil, fmt.Errorf("rerank json: %w", err)
+	}
+	ranks := make([]model.Rank, 0, topN)
+	seen := make(map[int]bool, len(items))
+	for _, item := range items {
+		if item.Index < 0 || item.Index >= docCount || seen[item.Index] {
+			continue
+		}
+		seen[item.Index] = true
+		ranks = append(ranks, model.Rank{Index: item.Index, Score: item.Score})
+		if len(ranks) == topN {
+			break
+		}
+	}
+	if len(ranks) == 0 {
+		return nil, fmt.Errorf("rerank vazio")
+	}
+	return ranks, nil
 }
 
 func (c *Client) Stream(ctx context.Context, prompt string, onToken func(string) error) error {

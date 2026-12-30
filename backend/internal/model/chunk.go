@@ -16,3 +16,8 @@ type Hit struct {
 	Content    string  `json:"content"`
 	Score      float64 `json:"score"`
 }
+
+type Rank struct {
+	Index int
+	Score float64
+}

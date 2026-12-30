@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"rag-blood/backend/internal/model"
 )
 
 const (
@@ -19,6 +21,7 @@ const (
 	embedQueryModel = "embed-v5.0-fast"
 	embedDim        = 768
 	embedBatchSize  = 96
+	rerankModel     = "rerank-v5.0-fast"
 )
 
 type Client struct {
@@ -92,6 +95,43 @@ func vectorsFromFloats(src [][]float64, want int) ([][]float32, error) {
 		out[i] = vec
 	}
 	return out, nil
+}
+
+func (c *Client) Rerank(ctx context.Context, query string, documents []string, topN int) ([]model.Rank, error) {
+	if len(documents) == 0 {
+		return nil, nil
+	}
+	if topN < 1 || topN > len(documents) {
+		topN = len(documents)
+	}
+	payload := map[string]any{
+		"model":     rerankModel,
+		"query":     query,
+		"documents": documents,
+		"top_n":     topN,
+	}
+	var result struct {
+		Results []struct {
+			Index          int     `json:"index"`
+			RelevanceScore float64 `json:"relevance_score"`
+		} `json:"results"`
+	}
+	if err := c.postJSON(ctx, "/v2/rerank", payload, &result); err != nil {
+		return nil, err
+	}
+	ranks := make([]model.Rank, 0, len(result.Results))
+	seen := make(map[int]bool, len(result.Results))
+	for _, item := range result.Results {
+		if item.Index < 0 || item.Index >= len(documents) || seen[item.Index] {
+			continue
+		}
+		seen[item.Index] = true
+		ranks = append(ranks, model.Rank{Index: item.Index, Score: item.RelevanceScore})
+	}
+	if len(ranks) == 0 {
+		return nil, fmt.Errorf("rerank vazio")
+	}
+	return ranks, nil
 }
 
 func (c *Client) Stream(ctx context.Context, prompt string, onToken func(string) error) error {

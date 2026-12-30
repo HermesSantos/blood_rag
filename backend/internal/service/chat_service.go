@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 
 	"rag-blood/backend/internal/llm"
@@ -10,7 +11,10 @@ import (
 	"rag-blood/backend/internal/repository"
 )
 
-const searchLimit = 8
+const (
+	searchLimit    = 8
+	candidateLimit = 24
+)
 
 type ChatService struct {
 	llm    llm.Client
@@ -32,14 +36,59 @@ func (s *ChatService) Ask(
 	if err != nil {
 		return err
 	}
-	hits, err := s.chunks.Search(ctx, vec, searchLimit)
+	hits, err := s.chunks.Search(ctx, vec, candidateLimit)
 	if err != nil {
 		return err
 	}
+	hits = s.rerank(ctx, question, hits)
 	if err := onSources(hits); err != nil {
 		return err
 	}
 	return s.llm.Stream(ctx, prompt(question, history, hits), onToken)
+}
+
+func (s *ChatService) rerank(ctx context.Context, question string, hits []model.Hit) []model.Hit {
+	if len(hits) == 0 {
+		return hits
+	}
+	docs := make([]string, len(hits))
+	for i, hit := range hits {
+		docs[i] = hit.SourcePath + "\n" + hit.Content
+	}
+	topN := searchLimit
+	if topN > len(hits) {
+		topN = len(hits)
+	}
+	ranks, err := s.llm.Rerank(ctx, question, docs, topN)
+	if err != nil {
+		log.Printf("rerank: %v", err)
+		if len(hits) > searchLimit {
+			return hits[:searchLimit]
+		}
+		return hits
+	}
+	return applyRanks(hits, ranks)
+}
+
+func applyRanks(hits []model.Hit, ranks []model.Rank) []model.Hit {
+	out := make([]model.Hit, 0, len(ranks))
+	seen := make(map[int]bool, len(ranks))
+	for _, rank := range ranks {
+		if rank.Index < 0 || rank.Index >= len(hits) || seen[rank.Index] {
+			continue
+		}
+		seen[rank.Index] = true
+		hit := hits[rank.Index]
+		hit.Score = rank.Score
+		out = append(out, hit)
+	}
+	if len(out) == 0 {
+		if len(hits) > searchLimit {
+			return hits[:searchLimit]
+		}
+		return hits
+	}
+	return out
 }
 
 func prompt(question string, history []model.Turn, hits []model.Hit) string {

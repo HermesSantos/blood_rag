@@ -8,6 +8,7 @@ import (
 	"rag-blood/backend/internal/cohere"
 	"rag-blood/backend/internal/config"
 	"rag-blood/backend/internal/gemini"
+	"rag-blood/backend/internal/model"
 )
 
 type Client interface {
@@ -16,6 +17,7 @@ type Client interface {
 	EmbedBatchSize() int
 	EmbedDocuments(ctx context.Context, texts []string) ([][]float32, error)
 	EmbedQuery(ctx context.Context, text string) ([]float32, error)
+	Rerank(ctx context.Context, query string, documents []string, topN int) ([]model.Rank, error)
 	Stream(ctx context.Context, prompt string, onToken func(string) error) error
 }
 

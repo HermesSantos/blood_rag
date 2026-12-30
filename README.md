@@ -2,7 +2,7 @@
 
 Perguntas sobre a documentação da linguagem Blood.
 
-O backend busca a documentação no GitHub, gera embeddings e grava os trechos no Postgres/pgvector. A resposta sai da busca vetorial. Dá para usar Gemini ou Cohere.
+O backend busca a documentação no GitHub, gera embeddings e grava os trechos no Postgres/pgvector. Na pergunta, a busca vetorial traz candidatos e um rerank reordena os trechos antes da resposta. Dá para usar Gemini ou Cohere.
 
 ## Subir
 
@@ -19,7 +19,7 @@ A API fica em `http://localhost:8080`. Se o banco estiver vazio, ou se o provedo
 
 Os embeddings de Gemini e Cohere não são intercambiáveis. Depois de trocar o provedor, espere o ingest terminar antes de usar o chat.
 
-O chat do Vue usa `POST /api/chat`.
+O chat do Vue usa `POST /api/chat`. A API busca 24 trechos no pgvector, reordena com o reranker do provedor e envia os 8 melhores ao modelo. Na Cohere isso usa `rerank-v5.0-fast`. No Gemini, o próprio modelo de chat pontua os candidatos. Se o rerank falhar, vale a ordem vetorial.
 
 ## Banco
 
