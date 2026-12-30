@@ -21,6 +21,12 @@ Os embeddings de Gemini e Cohere não são intercambiáveis. Depois de trocar o 
 
 O chat do Vue usa `POST /api/chat`.
 
+## Banco
+
+Depois da indexação, cada trecho da documentação fica na tabela `chunks`, com o texto, o arquivo de origem, a URL no GitHub e o embedding.
+
+![Chunks da documentação Blood no Postgres](docs/chunks-exemplo.png)
+
 ## Exemplo
 
 Pergunta: `Como lidar com condicionais?`
