@@ -1,0 +1,7 @@
+.env
+.env.local
+*.exe
+backend/bin/
+backend/tmp/
+app-front/node_modules/
+app-front/dist/

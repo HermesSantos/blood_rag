@@ -1,0 +1,43 @@
+:root {
+  --bg: #0d0b0b;
+  --surface: #161212;
+  --line: #2c2424;
+  --text: #f3ece8;
+  --text-dim: #cbbfba;
+  --muted: #8f817c;
+  --accent: #c4453c;
+  --user: #221818;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(196, 69, 60, 0.16), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+code {
+  font-family: var(--mono);
+}
